@@ -98,7 +98,9 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 if (tg) {
   tg.ready();
   tg.expand();
-  if (tg.isVersionAtLeast('8.0')) tg.requestFullscreen();
+  // весь экран — только на телефоне; на компьютере обычное окно Telegram
+  const mobile = ['ios', 'android', 'android_x'].includes(tg.platform);
+  if (mobile && tg.isVersionAtLeast('8.0')) tg.requestFullscreen();
   if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); // чтобы прокрутка не закрывала окно
 }
 
