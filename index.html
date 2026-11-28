@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Структура капитала</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: var(--tg-theme-bg-color, #ffffff);
+    --bg2: var(--tg-theme-secondary-bg-color, #f1f5f9);
+    --card: var(--tg-theme-section-bg-color, #ffffff);
+    --text: var(--tg-theme-text-color, #0f172a);
+    --hint: var(--tg-theme-hint-color, #64748b);
+    --accent: var(--tg-theme-button-color, #4f46e5);
+    --accent-text: var(--tg-theme-button-text-color, #ffffff);
+    --sep: color-mix(in srgb, var(--hint) 18%, transparent);
+    --green: #16a34a; --red: #dc2626;
+    --top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+    --bottom: calc(var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px));
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg2); color: var(--text);
+    font: 15px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: calc(var(--top) + 12px) 16px calc(var(--bottom) + 24px); }
+  header { display: flex; align-items: center; justify-content: space-between; margin: 4px 2px 14px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -.3px; }
+  .sub { color: var(--hint); font-size: 12px; margin-top: 2px; }
+  .refresh { border: 0; background: var(--card); color: var(--accent); width: 38px; height: 38px; border-radius: 50%;
+    font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .refresh.spin { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hero { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #0ea5e9));
+    color: #fff; border-radius: 20px; padding: 18px 18px 16px; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent); }
+  .hero .label { opacity: .8; font-size: 13px; }
+  .hero .big { font-size: 34px; font-weight: 700; letter-spacing: -.8px; margin: 2px 0 12px; }
+  .hero .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hero .row div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; }
+  .hero .row b { display: block; font-size: 15px; }
+  .hero .row span { font-size: 11px; opacity: .8; }
+
+  .tabs { display: flex; gap: 6px; overflow-x: auto; margin: 18px -16px 12px; padding: 0 16px; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab { flex: none; border: 0; padding: 8px 14px; border-radius: 999px; background: var(--card); color: var(--text);
+    font: inherit; font-size: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .tab.on { background: var(--accent); color: var(--accent-text); }
+
+  .card { background: var(--card); border-radius: 18px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .chart { position: relative; height: 230px; margin-bottom: 8px; }
+  .center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+  .center b { font-size: 20px; } .center span { color: var(--hint); font-size: 12px; }
+
+  .item { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: center; padding: 11px 0;
+    border-top: 1px solid var(--sep); }
+  .item:first-of-type { border-top: 0; }
+  .dot { width: 12px; height: 12px; border-radius: 4px; }
+  .name { font-weight: 600; } .meta { color: var(--hint); font-size: 12px; margin-top: 1px; }
+  .right { text-align: right; } .right b { display: block; } .right span { color: var(--hint); font-size: 12px; }
+  .bar { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--sep); overflow: hidden; position: relative; margin-top: -4px; }
+  .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
+  .bar u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .6; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+
+  .state { text-align: center; color: var(--hint); padding: 60px 20px; }
+  .state b { display: block; color: var(--text); font-size: 17px; margin-bottom: 6px; }
+  .skel { background: linear-gradient(90deg, var(--card) 25%, var(--bg2) 50%, var(--card) 75%); background-size: 200% 100%;
+    animation: sk 1.2s infinite; border-radius: 18px; }
+  @keyframes sk { to { background-position: -200% 0; } }
+  @media (prefers-reduced-motion: reduce) { .skel, .refresh.spin { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Структура капитала</h1><div class="sub" id="upd">загрузка…</div></div>
+    <button class="refresh" id="refresh" aria-label="Обновить">⟳</button>
+  </header>
+  <div id="app">
+    <div class="skel" style="height:170px"></div>
+    <div class="skel" style="height:40px;margin:18px 0 12px"></div>
+    <div class="skel" style="height:360px"></div>
+  </div>
+</main>
+<script>
+// ссылка /exec развёрнутого Apps Script (apps_script/Code.gs)
+const API = 'PASTE_APPS_SCRIPT_EXEC_URL';
+const PALETTE = ['#4f46e5', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#64748b'];
+
+const tg = window.Telegram && Telegram.WebApp;
+const $ = (s) => document.querySelector(s);
+const rub = (v) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(v) + ' ₽';
+const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + '%';
+const signed = (v, f) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+if (tg) {
+  tg.ready();
+  tg.expand();
+  if (tg.isVersionAtLeast('8.0')) tg.requestFullscreen();
+  if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes(); // чтобы прокрутка не закрывала окно
+}
+
+let data = null, view = 'categories', chart = null;
+
+const VIEWS = {
+  categories: { title: 'Категории', rows: (d) => d.categories.filter((c) => c.value > 0 || c.target),
+    meta: (c) => c.target == null ? '' : `цель ${pct(c.target)} · ${c.toTarget >= 0 ? 'докупить' : 'лишнее'} ${rub(Math.abs(c.toTarget))}`,
+    bar: true },
+  markets: { title: 'Рынки', rows: (d) => d.markets.filter((m) => m.value > 0).map((m) => ({ ...m, share: d.total ? m.value / d.total : 0 })) },
+  exposure: { title: 'Экспозиция', rows: (d) => d.exposure, meta: (e) => e.group },
+  instruments: { title: 'Инструменты', rows: (d) => d.instruments },
+  assets: { title: 'Активы', rows: (d) => d.assets.map((a) => ({ ...a, name: a.tick, label: a.name })),
+    meta: (a) => `${esc(a.label)} · ${esc(a.category)}`,
+    extra: (a) => a.profit == null ? '' : `<span class="${a.profit >= 0 ? 'pos' : 'neg'}">${signed(a.profit, rub)}${a.ret == null ? '' : ' · ' + signed(a.ret, pct)}</span>` },
+};
+
+function render() {
+  const d = data;
+  const pClass = d.profit >= 0 ? '' : 'neg';
+  const v = VIEWS[view];
+  const rows = v.rows(d);
+  $('#app').innerHTML = `
+    <section class="hero">
+      <div class="label">Капитал</div>
+      <div class="big">${rub(d.total)}</div>
+      <div class="row">
+        <div><b>${rub(d.invested)}</b><span>вложено</span></div>
+        <div><b class="${pClass}">${signed(d.profit, rub)}</b><span>прибыль</span></div>
+        <div><b>${signed(d.ret, pct)}</b><span>доходность</span></div>
+      </div>
+    </section>
+    <nav class="tabs">${Object.entries(VIEWS).map(([k, x]) =>
+      `<button class="tab ${k === view ? 'on' : ''}" data-v="${k}">${x.title}</button>`).join('')}</nav>
+    <section class="card">
+      <div class="chart"><canvas id="c" aria-label="Диаграмма долей"></canvas>
+        <div class="center"><b>${rows.length}</b><span>${v.title.toLowerCase()}</span></div></div>
+      ${rows.map((r, i) => {
+        const color = PALETTE[i % PALETTE.length];
+        const meta = v.meta ? v.meta(r) : '';
+        return `<div class="item">
+          <i class="dot" style="background:${color}"></i>
+          <div><div class="name">${esc(r.name)}</div>${meta ? `<div class="meta">${view === 'assets' ? meta : esc(meta)}</div>` : ''}</div>
+          <div class="right"><b>${rub(r.value)}</b><span>${pct(r.share)}</span>${v.extra ? '<br>' + v.extra(r) : ''}</div>
+          ${v.bar ? `<div class="bar"><i style="width:${Math.min(r.share, 1) * 100}%;background:${color}"></i>
+            ${r.target != null ? `<u style="left:${Math.min(r.target, 1) * 100}%"></u>` : ''}</div>` : ''}
+        </div>`;
+      }).join('') || '<div class="state">Здесь пока пусто</div>'}
+    </section>`;
+  document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
+    view = b.dataset.v;
+    tg?.HapticFeedback?.selectionChanged();
+    render();
+    b.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+  });
+  drawChart(rows);
+}
+
+function drawChart(rows) {
+  chart?.destroy();
+  chart = new Chart($('#c'), {
+    type: 'doughnut',
+    data: { labels: rows.map((r) => r.name), datasets: [{ data: rows.map((r) => r.value),
+      backgroundColor: rows.map((_, i) => PALETTE[i % PALETTE.length]), borderWidth: 0, hoverOffset: 6 }] },
+    options: { cutout: '68%', maintainAspectRatio: false, animation: { duration: 500 },
+      plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: (c) => ` ${c.label}: ${rub(c.raw)} (${pct(rows[c.dataIndex].share)})` } } } },
+  });
+}
+
+function state(title, text) {
+  $('#app').innerHTML = `<div class="state"><b>${esc(title)}</b>${esc(text)}</div>`;
+  $('#upd').textContent = '';
+}
+
+async function load() {
+  if (!tg || !tg.initData) return state('Откройте через Telegram', 'Страница работает только как Web App бота.');
+  $('#refresh').classList.add('spin');
+  try {
+    const res = await fetch(API, { method: 'POST', body: tg.initData }); // text/plain — без CORS-предзапроса
+    const out = await res.json();
+    if (!out.ok) return state(out.error === 'forbidden' ? 'Нет доступа' : 'Ошибка', out.error === 'forbidden' ? 'Ваш аккаунт не в списке.' : out.error);
+    data = out.data;
+    $('#upd').textContent = 'обновлено ' + new Date(data.updated).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
+      + (data.usd ? ' · $ ' + data.usd.toFixed(2).replace('.', ',') + ' ₽' : '');
+    render();
+  } catch (e) {
+    state('Не удалось загрузить', 'Проверьте интернет и попробуйте обновить.');
+  } finally {
+    $('#refresh').classList.remove('spin');
+  }
+}
+
+$('#refresh').onclick = () => { tg?.HapticFeedback?.impactOccurred('light'); load(); };
+load();
+</script>
+</body>
+</html>
