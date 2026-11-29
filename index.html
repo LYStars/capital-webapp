@@ -61,7 +61,6 @@
   .bar { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--sep); overflow: hidden; position: relative; margin-top: -4px; }
   .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
   .bar u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .6; }
-  .pos { color: var(--green); } .neg { color: var(--red); }
 
   .state { text-align: center; color: var(--hint); padding: 60px 20px; }
   .state b { display: block; color: var(--text); font-size: 17px; margin-bottom: 6px; }
@@ -92,7 +91,6 @@ const tg = window.Telegram && Telegram.WebApp;
 const $ = (s) => document.querySelector(s);
 const rub = (v) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(v) + ' ₽';
 const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + '%';
-const signed = (v, f) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 if (tg) {
@@ -114,13 +112,11 @@ const VIEWS = {
   exposure: { title: 'Экспозиция', rows: (d) => d.exposure, meta: (e) => e.group },
   instruments: { title: 'Инструменты', rows: (d) => d.instruments },
   assets: { title: 'Активы', rows: (d) => d.assets.map((a) => ({ ...a, name: a.tick, label: a.name })),
-    meta: (a) => `${esc(a.label)} · ${esc(a.category)}`,
-    extra: (a) => a.profit == null ? '' : `<span class="${a.profit >= 0 ? 'pos' : 'neg'}">${signed(a.profit, rub)}${a.ret == null ? '' : ' · ' + signed(a.ret, pct)}</span>` },
+    meta: (a) => `${esc(a.label)} · ${esc(a.category)}` },
 };
 
 function render() {
   const d = data;
-  const pClass = d.profit >= 0 ? '' : 'neg';
   const v = VIEWS[view];
   const rows = v.rows(d);
   $('#app').innerHTML = `
@@ -129,8 +125,8 @@ function render() {
       <div class="big">${rub(d.total)}</div>
       <div class="row">
         <div><b>${rub(d.invested)}</b><span>вложено</span></div>
-        <div><b class="${pClass}">${signed(d.profit, rub)}</b><span>прибыль</span></div>
-        <div><b>${signed(d.ret, pct)}</b><span>доходность</span></div>
+        <div><b>${d.assets.length}</b><span>активов</span></div>
+        <div><b>${d.usd ? d.usd.toFixed(2).replace('.', ',') + ' ₽' : '—'}</b><span>курс USD</span></div>
       </div>
     </section>
     <nav class="tabs">${Object.entries(VIEWS).map(([k, x]) =>
@@ -144,7 +140,7 @@ function render() {
         return `<div class="item">
           <i class="dot" style="background:${color}"></i>
           <div><div class="name">${esc(r.name)}</div>${meta ? `<div class="meta">${view === 'assets' ? meta : esc(meta)}</div>` : ''}</div>
-          <div class="right"><b>${rub(r.value)}</b><span>${pct(r.share)}</span>${v.extra ? '<br>' + v.extra(r) : ''}</div>
+          <div class="right"><b>${rub(r.value)}</b><span>${pct(r.share)}</span></div>
           ${v.bar ? `<div class="bar"><i style="width:${Math.min(r.share, 1) * 100}%;background:${color}"></i>
             ${r.target != null ? `<u style="left:${Math.min(r.target, 1) * 100}%"></u>` : ''}</div>` : ''}
         </div>`;
