@@ -36,7 +36,7 @@
     color: #fff; border-radius: 20px; padding: 18px 18px 16px; box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 30%, transparent); }
   .hero .label { opacity: .8; font-size: 13px; }
   .hero .big { font-size: 34px; font-weight: 700; letter-spacing: -.8px; margin: 2px 0 12px; }
-  .hero .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hero .row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .hero .row div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; }
   .hero .row b { display: block; font-size: 15px; }
   .hero .row span { font-size: 11px; opacity: .8; }
@@ -124,7 +124,6 @@ function render() {
       <div class="label">Капитал</div>
       <div class="big">${rub(d.total)}</div>
       <div class="row">
-        <div><b>${rub(d.invested)}</b><span>вложено</span></div>
         <div><b>${d.assets.length}</b><span>активов</span></div>
         <div><b>${d.usd ? d.usd.toFixed(2).replace('.', ',') + ' ₽' : '—'}</b><span>курс USD</span></div>
       </div>
