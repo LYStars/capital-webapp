@@ -37,6 +37,12 @@
   .hero .label { opacity: .8; font-size: 13px; }
   .hero .big { font-size: 34px; font-weight: 700; letter-spacing: -.8px; margin: 2px 0 12px; }
   .hero .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hero .top { display: flex; align-items: center; justify-content: space-between; }
+  .seg { display: flex; background: rgba(255,255,255,.16); border-radius: 999px; padding: 3px; }
+  .seg button { border: 0; background: none; color: #fff; font: inherit; font-size: 14px; font-weight: 700;
+    min-width: 36px; height: 28px; border-radius: 999px; opacity: .8; transition: background .15s; }
+  .seg button.on { background: #fff; color: var(--accent); opacity: 1; }
+  .seg button:disabled { opacity: .35; }
   .hero .row div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 8px 10px; }
   .hero .row b { display: block; font-size: 15px; }
   .hero .row span { font-size: 11px; opacity: .8; }
@@ -61,7 +67,6 @@
   .bar { grid-column: 2 / 4; height: 5px; border-radius: 3px; background: var(--sep); overflow: hidden; position: relative; margin-top: -4px; }
   .bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; }
   .bar u { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text); opacity: .6; }
-  .pos { color: var(--green); } .neg { color: var(--red); }
 
   .state { text-align: center; color: var(--hint); padding: 60px 20px; }
   .state b { display: block; color: var(--text); font-size: 17px; margin-bottom: 6px; }
@@ -90,9 +95,18 @@ const PALETTE = ['#4f46e5', '#0ea5e9', '#f59e0b', '#10b981', '#ef4444', '#8b5cf6
 
 const tg = window.Telegram && Telegram.WebApp;
 const $ = (s) => document.querySelector(s);
-const rub = (v) => new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(v) + ' ₽';
+// валюта показа: суммы приходят в ₽, пересчитываем по текущему курсу из таблицы
+const CURS = { RUB: '₽', USD: '$', EUR: '€' };
+let cur = 'RUB';
+try { cur = CURS[localStorage.getItem('cur')] ? localStorage.getItem('cur') : 'RUB'; } catch (e) {}
+const rateOf = (c) => c === 'RUB' ? 1 : data && data[c.toLowerCase()];
+const money = (v) => {
+  const c = rateOf(cur) ? cur : 'RUB';
+  const n = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(v / rateOf(c));
+  return c === 'RUB' ? n + ' ₽' : CURS[c] + n;
+};
+const rateTxt = (c) => rateOf(c) ? rateOf(c).toFixed(2).replace('.', ',') + ' ₽' : '—';
 const pct = (v) => (v * 100).toFixed(1).replace('.', ',') + '%';
-const signed = (v, f) => (v > 0 ? '+' : v < 0 ? '−' : '') + f(Math.abs(v));
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 if (tg) {
@@ -108,29 +122,31 @@ let data = null, view = 'categories', chart = null;
 
 const VIEWS = {
   categories: { title: 'Категории', rows: (d) => d.categories.filter((c) => c.value > 0 || c.target),
-    meta: (c) => c.target == null ? '' : `цель ${pct(c.target)} · ${c.toTarget >= 0 ? 'докупить' : 'лишнее'} ${rub(Math.abs(c.toTarget))}`,
+    meta: (c) => c.target == null ? '' : `цель ${pct(c.target)} · ${c.toTarget >= 0 ? 'докупить' : 'лишнее'} ${money(Math.abs(c.toTarget))}`,
     bar: true },
   markets: { title: 'Рынки', rows: (d) => d.markets.filter((m) => m.value > 0).map((m) => ({ ...m, share: d.total ? m.value / d.total : 0 })) },
   exposure: { title: 'Экспозиция', rows: (d) => d.exposure, meta: (e) => e.group },
   instruments: { title: 'Инструменты', rows: (d) => d.instruments },
   assets: { title: 'Активы', rows: (d) => d.assets.map((a) => ({ ...a, name: a.tick, label: a.name })),
-    meta: (a) => `${esc(a.label)} · ${esc(a.category)}`,
-    extra: (a) => a.profit == null ? '' : `<span class="${a.profit >= 0 ? 'pos' : 'neg'}">${signed(a.profit, rub)}${a.ret == null ? '' : ' · ' + signed(a.ret, pct)}</span>` },
+    meta: (a) => `${esc(a.label)} · ${esc(a.category)}` },
 };
 
 function render() {
   const d = data;
-  const pClass = d.profit >= 0 ? '' : 'neg';
   const v = VIEWS[view];
   const rows = v.rows(d);
   $('#app').innerHTML = `
     <section class="hero">
-      <div class="label">Капитал</div>
-      <div class="big">${rub(d.total)}</div>
+      <div class="top">
+        <div class="label">Капитал</div>
+        <div class="seg" role="group" aria-label="Валюта">${Object.entries(CURS).map(([c, s]) =>
+          `<button data-c="${c}" class="${c === cur ? 'on' : ''}" ${rateOf(c) ? '' : 'disabled'} aria-pressed="${c === cur}">${s}</button>`).join('')}</div>
+      </div>
+      <div class="big">${money(d.total)}</div>
       <div class="row">
-        <div><b>${rub(d.invested)}</b><span>вложено</span></div>
-        <div><b class="${pClass}">${signed(d.profit, rub)}</b><span>прибыль</span></div>
-        <div><b>${signed(d.ret, pct)}</b><span>доходность</span></div>
+        <div><b>${d.assets.length}</b><span>активов</span></div>
+        <div><b>${rateTxt('USD')}</b><span>курс USD</span></div>
+        <div><b>${rateTxt('EUR')}</b><span>курс EUR</span></div>
       </div>
     </section>
     <nav class="tabs">${Object.entries(VIEWS).map(([k, x]) =>
@@ -144,12 +160,18 @@ function render() {
         return `<div class="item">
           <i class="dot" style="background:${color}"></i>
           <div><div class="name">${esc(r.name)}</div>${meta ? `<div class="meta">${view === 'assets' ? meta : esc(meta)}</div>` : ''}</div>
-          <div class="right"><b>${rub(r.value)}</b><span>${pct(r.share)}</span>${v.extra ? '<br>' + v.extra(r) : ''}</div>
+          <div class="right"><b>${money(r.value)}</b><span>${pct(r.share)}</span></div>
           ${v.bar ? `<div class="bar"><i style="width:${Math.min(r.share, 1) * 100}%;background:${color}"></i>
             ${r.target != null ? `<u style="left:${Math.min(r.target, 1) * 100}%"></u>` : ''}</div>` : ''}
         </div>`;
       }).join('') || '<div class="state">Здесь пока пусто</div>'}
     </section>`;
+  document.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
+    cur = b.dataset.c;
+    try { localStorage.setItem('cur', cur); } catch (e) {}
+    tg?.HapticFeedback?.selectionChanged();
+    render();
+  });
   document.querySelectorAll('.tab').forEach((b) => b.onclick = () => {
     view = b.dataset.v;
     tg?.HapticFeedback?.selectionChanged();
@@ -167,7 +189,7 @@ function drawChart(rows) {
       backgroundColor: rows.map((_, i) => PALETTE[i % PALETTE.length]), borderWidth: 0, hoverOffset: 6 }] },
     options: { cutout: '68%', maintainAspectRatio: false, animation: { duration: 500 },
       plugins: { legend: { display: false },
-        tooltip: { callbacks: { label: (c) => ` ${c.label}: ${rub(c.raw)} (${pct(rows[c.dataIndex].share)})` } } } },
+        tooltip: { callbacks: { label: (c) => ` ${c.label}: ${money(c.raw)} (${pct(rows[c.dataIndex].share)})` } } } },
   });
 }
 
@@ -184,8 +206,7 @@ async function load() {
     const out = await res.json();
     if (!out.ok) return state(out.error === 'forbidden' ? 'Нет доступа' : 'Ошибка', out.error === 'forbidden' ? 'Ваш аккаунт не в списке.' : out.error);
     data = out.data;
-    $('#upd').textContent = 'обновлено ' + new Date(data.updated).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })
-      + (data.usd ? ' · $ ' + data.usd.toFixed(2).replace('.', ',') + ' ₽' : '');
+    $('#upd').textContent = 'обновлено ' + new Date(data.updated).toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
     render();
   } catch (e) {
     state('Не удалось загрузить', 'Проверьте интернет и попробуйте обновить.');
